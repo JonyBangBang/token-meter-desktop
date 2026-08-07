@@ -4,3 +4,7 @@ release/
 dist/
 .DS_Store
 *.log
+
+# Override global gitignore
+!src/
+!scripts/
