@@ -18,9 +18,11 @@
   },
   "dependencies": {
     "chart.js": "^4.5.1",
-    "gpt-tokenizer": "^3.4.0"
+    "gpt-tokenizer": "^3.4.0",
+    "node-forge": "^1.4.0"
   },
   "devDependencies": {
+    "@types/node-forge": "^1.3.14",
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0",
     "esbuild": "^0.24.0",
@@ -31,19 +33,32 @@
   "build": {
     "appId": "com.token-meter.desktop",
     "productName": "Token Meter",
-    "directories": { "output": "release" },
-    "files": ["out/**/*", "resources/**/*"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*"
+    ],
     "mac": {
       "category": "public.app-category.developer-tools",
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "icon": "resources/icon.icns"
     },
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "icon": "resources/icon.ico"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "icon": "resources/icon.png"
     }
   }

@@ -44,9 +44,18 @@ function createWindow(): void {
 }
 
 // ===== App 生命周期 =====
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   setupIpcHandlers()
   createWindow()
+
+  // 自动启动代理
+  const { proxyManager } = await import('./proxy-manager')
+  try {
+    await proxyManager.start()
+    console.log('[TokenMeter] 代理自动启动成功')
+  } catch (err: any) {
+    console.error('[TokenMeter] 代理自动启动失败:', err.message)
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
