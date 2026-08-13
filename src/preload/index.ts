@@ -15,12 +15,22 @@ const api = {
 
   /** 代理控制 */
   proxy: {
-    getStatus: (): Promise<{ running: boolean; port: number }> =>
+    getStatus: (): Promise<{ running: boolean; port: number; mitmEnabled: boolean; error: string | null }> =>
       ipcRenderer.invoke('proxy:getStatus'),
-    start: (): Promise<{ success: boolean; port: number }> =>
+    start: (): Promise<{ success: boolean; port?: number; error?: string }> =>
       ipcRenderer.invoke('proxy:start'),
     stop: (): Promise<{ success: boolean }> =>
-      ipcRenderer.invoke('proxy:stop')
+      ipcRenderer.invoke('proxy:stop'),
+    setPort: (port: number): Promise<{ success: boolean; port: number; error?: string }> =>
+      ipcRenderer.invoke('proxy:setPort', port),
+    setMitm: (enabled: boolean): Promise<{ success: boolean; error?: string }> =>
+      ipcRenderer.invoke('proxy:setMitm', enabled)
+  },
+
+  /** CA 证书引导 */
+  ca: {
+    getCertPath: (): Promise<string> => ipcRenderer.invoke('ca:getCertPath'),
+    reveal: (): Promise<{ success: boolean }> => ipcRenderer.invoke('ca:reveal')
   },
 
   /** 监听 usage 更新事件（主进程 → 渲染进程推送） */

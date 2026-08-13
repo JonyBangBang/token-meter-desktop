@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isLLMApiRequest } from '../shared/parsers/url-matcher';
+import { isLLMApiRequest, isLLMHost } from '../shared/parsers/url-matcher';
 
 describe('isLLMApiRequest', () => {
   it('should return false for empty URL', () => {
@@ -121,5 +121,51 @@ describe('isLLMApiRequest', () => {
 
   it('should match old Completions API', () => {
     expect(isLLMApiRequest('https://api.openai.com/v1/completions')).toBe(true);
+  });
+});
+
+describe('isLLMHost', () => {
+  it('should return false for empty hostname', () => {
+    expect(isLLMHost('')).toBe(false);
+  });
+
+  it('should match LLM API domains', () => {
+    expect(isLLMHost('api.openai.com')).toBe(true);
+    expect(isLLMHost('api.anthropic.com')).toBe(true);
+    expect(isLLMHost('api.deepseek.com')).toBe(true);
+    expect(isLLMHost('dashscope.aliyuncs.com')).toBe(true);
+    expect(isLLMHost('generativelanguage.googleapis.com')).toBe(true);
+  });
+
+  it('should match web platform domains', () => {
+    expect(isLLMHost('chatgpt.com')).toBe(true);
+    expect(isLLMHost('claude.ai')).toBe(true);
+    expect(isLLMHost('chat.deepseek.com')).toBe(true);
+    expect(isLLMHost('kimi.moonshot.cn')).toBe(true);
+    expect(isLLMHost('www.doubao.com')).toBe(true);
+    expect(isLLMHost('chatglm.cn')).toBe(true);
+  });
+
+  it('should not match unrelated domains', () => {
+    expect(isLLMHost('www.github.com')).toBe(false);
+    expect(isLLMHost('www.google.com')).toBe(false);
+    expect(isLLMHost('www.baidu.com')).toBe(false); // 泛 baidu.com 不在白名单
+    expect(isLLMHost('example.com')).toBe(false);
+    expect(isLLMHost('api.github.com')).toBe(false);
+  });
+
+  it('should match subdomains of LLM roots', () => {
+    expect(isLLMHost('a.b.openai.com')).toBe(true);
+    expect(isLLMHost('foo.deepseek.com')).toBe(true);
+  });
+
+  it('should be case-insensitive', () => {
+    expect(isLLMHost('API.OPENAI.COM')).toBe(true);
+    expect(isLLMHost('Claude.AI')).toBe(true);
+  });
+
+  it('should not match lookalike suffixes', () => {
+    expect(isLLMHost('notopenai.com')).toBe(false);
+    expect(isLLMHost('openai.com.evil.com')).toBe(false);
   });
 });

@@ -65,3 +65,43 @@ export function isLLMApiRequest(url: string): boolean {
   if (!url) return false;
   return LLM_URL_PATTERNS.some((p) => p.test(url));
 }
+
+// ===== HTTPS MITM 域名白名单 =====
+//
+// CONNECT 阶段只有域名信息（无路径），故需按主机名判断是否解密。
+// 仅对明确的 AI 模型服务域名解密，其余（银行/邮箱等）一律直通，降低安全风险。
+
+export const LLM_HOST_PATTERNS: RegExp[] = [
+  // OpenAI / Anthropic
+  /(^|\.)openai\.com$/, /(^|\.)chatgpt\.com$/, /(^|\.)oaistatic\.com$/, /(^|\.)oaiusercontent\.com$/,
+  /(^|\.)anthropic\.com$/, /(^|\.)claude\.ai$/,
+  // DeepSeek
+  /(^|\.)deepseek\.com$/,
+  // Kimi / Moonshot
+  /(^|\.)moonshot\.cn$/, /(^|\.)kimi\.com$/,
+  // 通义千问 / DashScope
+  /(^|\.)aliyuncs\.com$/, /(^|\.)dashscope\.aliyuncs\.com$/, /(^|\.)tongyi\.com$/,
+  /(^|\.)qianwen\.com$/, /(^|\.)qianwen\.aliyun\.com$/,
+  // 智谱 GLM
+  /(^|\.)bigmodel\.cn$/, /(^|\.)zhipuai\.cn$/, /(^|\.)chatglm\.cn$/,
+  // 豆包 / 火山引擎
+  /(^|\.)volces\.com$/, /(^|\.)volcengine\.com$/, /(^|\.)doubao\.com$/,
+  // 百度文心
+  /(^|\.)baidubce\.com$/, /(^|\.)yiyan\.baidu\.com$/,
+  // xAI / Mistral / Cohere / Perplexity
+  /(^|\.)x\.ai$/, /(^|\.)xai\.com$/, /(^|\.)mistral\.ai$/,
+  /(^|\.)cohere\.ai$/, /(^|\.)cohere\.com$/, /(^|\.)perplexity\.ai$/,
+  // MiniMax / 零一万物 / 百川
+  /(^|\.)minimax\.chat$/, /(^|\.)minimaxi\.com$/, /(^|\.)lingyiwanwu\.com$/,
+  /(^|\.)baichuan-ai\.com$/,
+  // Google Gemini
+  /(^|\.)generativelanguage\.googleapis\.com$/, /(^|\.)googleapis\.com$/,
+  // 腾讯混元
+  /(^|\.)hunyuan\.tencent\.com$/, /(^|\.)tencentcloudapi\.com$/,
+];
+
+export function isLLMHost(hostname: string): boolean {
+  if (!hostname) return false;
+  const h = hostname.toLowerCase();
+  return LLM_HOST_PATTERNS.some((p) => p.test(h));
+}

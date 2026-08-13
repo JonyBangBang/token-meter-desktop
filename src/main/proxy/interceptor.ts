@@ -9,7 +9,6 @@ import { isLLMApiRequest } from '../../shared/parsers/url-matcher'
 import { extractUsage, type TokenUsage } from '../../shared/parsers/usage-parser'
 import { extractModelFromRequest, inferModelFromUrl } from '../../shared/parsers/model-extractor'
 import { estimateCost } from '../../shared/pricing'
-import { sanitizeRequestBody } from '../../shared/sanitizer'
 
 export interface CapturedUsage {
   model: string

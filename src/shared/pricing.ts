@@ -7,15 +7,15 @@
 
 import { USD_MODELS, CNY_MODELS, MODEL_ALIASES as SHARED_ALIASES } from './pricing-data';
 import type { ModelPrice } from './pricing-data';
+import { USD_TO_CNY } from './constants';
 
 export type { ModelPrice };
+export { USD_TO_CNY };
 
 export interface CostEstimate {
   usd: number;
   cny: number;
 }
-
-export const USD_TO_CNY = 7.2;
 
 // 重导出共享数据（保持向后兼容的命名）
 export const PRICING_USD = USD_MODELS;

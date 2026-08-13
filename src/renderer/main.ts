@@ -6,9 +6,9 @@
  */
 
 import { Chart, registerables } from 'chart.js'
+import { USD_TO_CNY } from '@/shared/constants'
+import { getLocalDateKey } from '@/shared/date-utils'
 Chart.register(...registerables)
-
-const USD_TO_CNY = 7.2
 
 // ===== 类型 =====
 interface Conversation {
@@ -33,9 +33,15 @@ declare global {
       getTodayData: () => Promise<TodayData>
       clearTodayData: () => Promise<{ success: boolean }>
       proxy: {
-        getStatus: () => Promise<{ running: boolean; port: number }>
-        start: () => Promise<{ success: boolean; port: number }>
+        getStatus: () => Promise<{ running: boolean; port: number; mitmEnabled: boolean; error: string | null }>
+        start: () => Promise<{ success: boolean; port?: number; error?: string }>
         stop: () => Promise<{ success: boolean }>
+        setPort: (port: number) => Promise<{ success: boolean; port: number; error?: string }>
+        setMitm: (enabled: boolean) => Promise<{ success: boolean; error?: string }>
+      }
+      ca: {
+        getCertPath: () => Promise<string>
+        reveal: () => Promise<{ success: boolean }>
       }
       onUsageUpdate: (cb: (data: any) => void) => () => void
       onProxyStatusChange: (cb: (status: any) => void) => () => void
@@ -168,30 +174,80 @@ function initTrendChart(): void {
 
 // ===== 代理控制 =====
 let proxyRunning = false
+let proxyError: string | null = null
+let mitmEnabled = false
+
+function updateMitmUI(): void {
+  const toggle = $('mitmToggle') as HTMLInputElement | null
+  if (toggle) toggle.checked = mitmEnabled
+}
+
+async function toggleMitm(): Promise<void> {
+  const toggle = $('mitmToggle') as HTMLInputElement | null
+  if (!toggle) return
+  const result = await window.tokenMeter.proxy.setMitm(toggle.checked)
+  if (result.success) {
+    mitmEnabled = toggle.checked
+  } else {
+    proxyError = result.error || '切换 MITM 失败'
+  }
+  updateMitmUI()
+  updateProxyUI()
+}
+
+async function revealCA(): Promise<void> {
+  await window.tokenMeter.ca.reveal()
+}
+
+async function loadCaPath(): Promise<void> {
+  try {
+    const path = await window.tokenMeter.ca.getCertPath()
+    const el = $('caPath')
+    if (el) el.textContent = path
+  } catch { /* ignore */ }
+}
 
 function updateProxyUI(): void {
   const statusEl = $('proxyStatus')
   const toggleBtn = $('proxyToggle') as HTMLButtonElement | null
+  const errorEl = $('proxyError')
   if (statusEl) {
-    statusEl.textContent = proxyRunning ? '代理运行中' : '代理未启动'
+    statusEl.textContent = proxyRunning
+      ? '代理运行中'
+      : (proxyError ? '代理启动失败' : '代理未启动')
     statusEl.className = 'proxy-status ' + (proxyRunning ? 'live' : 'dead')
   }
   if (toggleBtn) {
     toggleBtn.textContent = proxyRunning ? '⏸ 停止代理' : '▶ 启动代理'
   }
+  if (errorEl) {
+    errorEl.textContent = proxyError || ''
+  }
 }
 
 async function toggleProxy(): Promise<void> {
-  try {
-    if (proxyRunning) {
-      await window.tokenMeter.proxy.stop()
-      proxyRunning = false
-    } else {
-      const result = await window.tokenMeter.proxy.start()
-      proxyRunning = result.success
-    }
-  } catch {
-    proxyRunning = !proxyRunning // 回退
+  if (proxyRunning) {
+    await window.tokenMeter.proxy.stop()
+    proxyRunning = false
+    proxyError = null
+  } else {
+    const result = await window.tokenMeter.proxy.start()
+    proxyRunning = result.success
+    proxyError = result.success ? null : (result.error || '启动失败')
+  }
+  updateProxyUI()
+}
+
+async function savePort(): Promise<void> {
+  const input = $('proxyPort') as HTMLInputElement | null
+  if (!input) return
+  const port = parseInt(input.value, 10)
+  const result = await window.tokenMeter.proxy.setPort(port)
+  if (result.success) {
+    proxyError = null
+    input.value = String(result.port)
+  } else {
+    proxyError = result.error || '端口设置失败'
   }
   updateProxyUI()
 }
@@ -215,9 +271,10 @@ async function exportCSV(): Promise<void> {
 }
 
 async function clearToday(): Promise<void> {
+  if (!window.confirm('确定要清除今日所有数据吗？此操作不可撤销。')) return
   await window.tokenMeter.clearTodayData()
   renderData({
-    date: new Date().toISOString().split('T')[0]!,
+    date: getLocalDateKey(),
     totalInputTokens: 0,
     totalOutputTokens: 0,
     totalCost: 0,
@@ -246,17 +303,44 @@ async function init(): Promise<void> {
   try {
     const status = await window.tokenMeter.proxy.getStatus()
     proxyRunning = status.running
+    proxyError = status.error || null
+    mitmEnabled = !!status.mitmEnabled
+    const portInput = $('proxyPort') as HTMLInputElement | null
+    if (portInput) portInput.value = String(status.port)
   } catch { /* ignore */ }
   updateProxyUI()
+  updateMitmUI()
+  loadCaPath()
+
+  // 监听代理状态变更（主进程推送，用于自动启动/失败时同步 UI）
+  window.tokenMeter.onProxyStatusChange((status) => {
+    proxyRunning = !!status.running
+    proxyError = status.error || null
+    mitmEnabled = !!status.mitmEnabled
+    if (typeof status.port === 'number') {
+      const input = $('proxyPort') as HTMLInputElement | null
+      if (input && document.activeElement !== input) {
+        input.value = String(status.port)
+      }
+    }
+    updateProxyUI()
+    updateMitmUI()
+  })
 
   // 绑定 UI 事件
   const toggleBtn = $('proxyToggle')
   const exportBtn = $('exportBtn')
   const clearBtn = $('clearBtn')
+  const savePortBtn = $('savePortBtn')
+  const mitmToggle = $('mitmToggle')
+  const revealCaBtn = $('revealCaBtn')
 
   if (toggleBtn) toggleBtn.addEventListener('click', toggleProxy)
   if (exportBtn) exportBtn.addEventListener('click', exportCSV)
   if (clearBtn) clearBtn.addEventListener('click', clearToday)
+  if (savePortBtn) savePortBtn.addEventListener('click', savePort)
+  if (mitmToggle) mitmToggle.addEventListener('change', toggleMitm)
+  if (revealCaBtn) revealCaBtn.addEventListener('click', revealCA)
 }
 
 init()
